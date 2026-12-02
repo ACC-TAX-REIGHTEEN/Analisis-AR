@@ -1,6 +1,7 @@
 import configparser
 import os
 import sys
+import warnings
 import pandas as pd
 
 
@@ -77,18 +78,34 @@ def pastikan_umur_jt_bersih(series_umur):
         return series_umur.apply(bersihkan_angka)
 
 
+def baca_file_adaptif(input_file):
+    try:
+        return pd.read_csv(input_file)
+    except Exception:
+        pass
+
+    try:
+        return pd.read_excel(input_file, engine="calamine")
+    except Exception:
+        pass
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore")
+        try:
+            return pd.read_excel(input_file, engine="openpyxl")
+        except Exception:
+            return pd.read_excel(input_file)
+
+
 def split_depo_final(input_file, output_file, config_file):
     print(f"--> Memisahkan data menggunakan konfigurasi: '{config_file}'")
     prefix_map, product_filters = load_config(config_file)
 
     try:
-        df = pd.read_csv(input_file)
-    except Exception:
-        try:
-            df = pd.read_excel(input_file)
-        except Exception as e:
-            print(f"--> Gagal membaca file input: {e}")
-            return
+        df = baca_file_adaptif(input_file)
+    except Exception as e:
+        print(f"--> Gagal membaca file input: {e}")
+        return
 
     df.columns = [str(c).strip() for c in df.columns]
 

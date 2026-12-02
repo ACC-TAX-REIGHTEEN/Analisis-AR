@@ -2,6 +2,7 @@ import configparser
 from datetime import datetime
 import os
 import sys
+import warnings
 import pandas as pd
 import xlsxwriter
 
@@ -127,13 +128,31 @@ def paksa_jadi_tanggal(val):
     return pd.to_datetime(val_str, errors="coerce", dayfirst=True)
 
 
+def baca_excel_adaptif(input_file, sheet_name=None):
+    try:
+        return pd.read_excel(
+            input_file, sheet_name=sheet_name, engine="calamine"
+        )
+    except Exception:
+        pass
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore")
+        try:
+            return pd.read_excel(
+                input_file, sheet_name=sheet_name, engine="openpyxl"
+            )
+        except Exception:
+            return pd.read_excel(input_file, sheet_name=sheet_name)
+
+
 def analisa_piutang_satu_file_fix(
-    input_file, output_file, is_jt_active, gen_fraud_pattern
+    input_file, output_file, is_jt_active, gen_fraud_pattern, config_filename=""
 ):
     print(f"--> Membaca file sumber: {input_file}...")
 
     try:
-        all_sheets = pd.read_excel(input_file, sheet_name=None)
+        all_sheets = baca_excel_adaptif(input_file, sheet_name=None)
     except Exception as e:
         print(f"--> Error membaca file: {e}")
         return
@@ -193,6 +212,27 @@ def analisa_piutang_satu_file_fix(
             "align": "center",
             "bg_color": "#FFC7CE",
         })
+        
+        try:
+            import importlib.util
+            dash_path = os.path.join(
+                os.path.dirname(os.path.abspath(__file__)), "4_Dashboard.py"
+            )
+            if os.path.exists(dash_path):
+                spec = importlib.util.spec_from_file_location("mod_dashboard", dash_path)
+                mod_dashboard = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod_dashboard)
+                mod_dashboard.render_dashboard_sheet(
+                    workbook=workbook,
+                    all_sheets=all_sheets,
+                    config_filename=config_filename,
+                    gen_fraud_pattern=gen_fraud_pattern,
+                    enable_hyperlinks=True,
+                )
+            else:
+                print("--> Peringatan: '4_Dashboard.py' tidak ditemukan, melewati pembuatan Dashboard.")
+        except Exception as e_dash:
+            print(f"--> Peringatan: Gagal membuat sheet Dashboard -> {e_dash}")
 
         for sheet_name, df_original in all_sheets.items():
             print(f"--> Processing Data: {sheet_name}...")
@@ -228,30 +268,30 @@ def analisa_piutang_satu_file_fix(
                 baris_terhapus = baris_sebelum - len(df_original)
                 if baris_terhapus > 0:
                     print(
-                        f"--> -> [{sheet_name}] Memfilter {baris_terhapus}"
+                        f"--> [{sheet_name}] Memfilter {baris_terhapus}"
                         " baris Nama Penjual yang memuat pola:"
                         f" '{gen_fraud_pattern}'"
                     )
             else:
                 print(
-                    f"--> -> [{sheet_name}] gen_fraud kosong, memproses seluruh"
+                    f"--> [{sheet_name}] gen_fraud kosong, memproses seluruh"
                     " data Nama Penjual."
                 )
 
             mode_terdeteksi = deteksi_mode_umur(df_original[COL_UMUR])
-            print(f"--> -> Mode Data pada {sheet_name}: Mode {mode_terdeteksi}")
+            print(f"--> Mode Data pada {sheet_name}: Mode {mode_terdeteksi}")
 
             sheets_to_process = [(sheet_name, df_original)]
 
             if is_jt_active:
                 print(
-                    f"--> -> Membuat Sheet Analisis JT untuk: {sheet_name}..."
+                    f"--> Membuat Sheet Analisis JT untuk: {sheet_name}..."
                 )
                 df_jt = df_original.copy()
 
                 df_jt["Umur_Temp"] = df_jt[COL_UMUR].apply(parse_umur_ke_int)
                 df_jt = df_jt[df_jt["Umur_Temp"] >= 0].copy()
-                df_jt.drop(columns=["Umur_Temp"], inplace=True)
+                df_jt = df_jt.drop(columns=["Umur_Temp"])
 
                 sheets_to_process.append((f"{sheet_name} JT", df_jt))
 
@@ -587,5 +627,5 @@ if __name__ == "__main__":
         )
 
     analisa_piutang_satu_file_fix(
-        input_filename, output_filename, is_jt_active, gen_fraud_pattern
+        input_filename, output_filename, is_jt_active, gen_fraud_pattern, config_filename
     )
