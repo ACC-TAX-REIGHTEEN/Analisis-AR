@@ -1,6 +1,26 @@
 import re
+import warnings
 import numpy as np
 import pandas as pd
+
+
+def baca_file_adaptif(input_file, header=3):
+    try:
+        return pd.read_csv(input_file, header=header)
+    except Exception:
+        pass
+
+    try:
+        return pd.read_excel(input_file, header=header, engine="calamine")
+    except Exception:
+        pass
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore")
+        try:
+            return pd.read_excel(input_file, header=header, engine="openpyxl")
+        except Exception:
+            return pd.read_excel(input_file, header=header, engine="xlrd")
 
 
 def deteksi_dan_bersihkan_umur_jt(series_umur):
@@ -65,10 +85,7 @@ def cari_kolom_kode_pelanggan(df, nama_kolom_faktur):
 def clean_data_autofit(input_file, output_file):
     print(f"--> Sedang memproses file: {input_file}...")
 
-    try:
-        df = pd.read_csv(input_file, header=3)
-    except Exception:
-        df = pd.read_excel(input_file, header=3)
+    df = baca_file_adaptif(input_file, header=3)
 
     df.columns = [str(col).strip() for col in df.columns]
 
@@ -95,7 +112,7 @@ def clean_data_autofit(input_file, output_file):
     selected_cols = [col_kode_asli] + required_named_columns
     df_clean = df[selected_cols].copy()
 
-    df_clean.rename(columns={col_kode_asli: "Kode Pelanggan"}, inplace=True)
+    df_clean = df_clean.rename(columns={col_kode_asli: "Kode Pelanggan"})
 
     df_clean["Kode Pelanggan"] = df_clean["Kode Pelanggan"].ffill()
     df_clean = df_clean.dropna(subset=["No. Faktur"]).copy()
@@ -122,7 +139,7 @@ def clean_data_autofit(input_file, output_file):
 
     df_clean["Umur JT"], _ = deteksi_dan_bersihkan_umur_jt(df_clean["Umur JT"])
 
-    df_clean.reset_index(drop=True, inplace=True)
+    df_clean = df_clean.reset_index(drop=True)
 
     try:
         with pd.ExcelWriter(output_file, engine="xlsxwriter") as writer:
