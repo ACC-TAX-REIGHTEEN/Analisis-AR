@@ -14,9 +14,11 @@ def run_workflow():
         "1_CleanerAcc.py",
         "2_Split.py",
         "3_Analytics.py",
+        "4_Dashboard.py",
         "customized.conf",
         "irczn.conf",
         "selatan.conf",
+        "sulawesi.conf",
         "utara.conf",
     ]
 
@@ -50,22 +52,24 @@ def run_workflow():
     print("--> Menyalin Piutang.xls ke folder dapur...")
     shutil.copy(source_file, dapur_export_file)
 
-    print("--> \nPilih Area Operasional:")
+    print("--> Pilih Area Operasional:")
     print("--> 1. Selatan")
     print("--> 2. Utara")
-    print("--> 3. IRC ZN")
+    print("--> 3. Sulawesi")
+    print("--> 4. IRC ZN")
     print(
-        "--> 4. Customized -> Menggunakan aturan konfigurasi pada"
+        "--> 5. Customized -> Menggunakan aturan konfigurasi pada"
         " dapur/customized.conf"
     )
 
-    choice = input("--> Masukkan pilihan (1/2/3/4): ").strip()
+    choice = input("--> Masukkan pilihan (1/2/3/4/5): ").strip()
 
     pilihan_map = {
         "1": ("_Selatan", "selatan.conf"),
         "2": ("_Utara", "utara.conf"),
-        "3": ("_IRC_ZN", "irczn.conf"),
-        "4": ("_Customized", "customized.conf"),
+        "3": ("_Sulawesi", "sulawesi.conf"),
+        "4": ("_IRC_ZN", "irczn.conf"),
+        "5": ("_Customized", "customized.conf"),
     }
 
     if choice not in pilihan_map:
@@ -93,16 +97,16 @@ def run_workflow():
 
         if os.path.exists(original_result):
             print(
-                f"--> \nMenyalin hasil ke folder utama sebagai: {final_result}..."
+                f"--> Menyalin hasil ke folder utama sebagai: {final_result}..."
             )
             shutil.copy(original_result, os.path.join(base_dir, final_result))
         else:
-            print(f"--> \nWarning: {original_result} tidak ditemukan.")
+            print(f"--> Warning: {original_result} tidak ditemukan.")
 
     except subprocess.CalledProcessError as e:
-        print(f"--> \nError: Terjadi kesalahan saat menjalankan {e.cmd}.")
+        print(f"--> Error: Terjadi kesalahan saat menjalankan {e.cmd}.")
     except Exception as e:
-        print(f"--> \nError tidak terduga: {e}")
+        print(f"--> Error tidak terduga: {e}")
     finally:
         if os.path.exists("Piutang.xls"):
             os.remove("Piutang.xls")
@@ -119,4 +123,4 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"--> System Error: {e}")
 
-    input("--> \nTekan Enter untuk keluar...")
+    input("--> Tekan Enter untuk keluar...")
